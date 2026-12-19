@@ -359,7 +359,7 @@ struct Rank: t::Linear {
     }
     void select_method(string method,int width){
         using Method=prefill::Method;
-        const std::map<string,Method> methods={{"exact",Method::Exact},{"blocks",Method::Blocks},
+        const std::map<string,Method> methods={{"exact",Method::Exact},{"exact128",Method::Exact128},{"blocks",Method::Blocks},
             {"bf16",Method::LtBF16},{"fp16",Method::LtHalf},{"fp16f",Method::LtHalfFloat}};
         wide=std::make_unique<prefill::Linear>(methods.at(method),width);
         if(pp_rows!="exact"&&pp_rows!="a8"){

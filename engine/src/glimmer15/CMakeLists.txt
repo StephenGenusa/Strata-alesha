@@ -112,6 +112,10 @@ if(GLIMMER_CUDA)
       linear.o ${c_objects} ${inference_objects} $<TARGET_FILE:glimmer_weights> $<TARGET_FILE:glimmer_host> -lgomp -lcrypto ${lt_link} -o glimmer_runner
     DEPENDS glimmer_host runner/control.hpp runner/request.hpp runner/glimmer_runner.cu runner/prefill_bench.cuh ${pp_headers} glimmer/kernels/linear.cuh glimmer/weights/weights.hpp
       ${de_headers} glimmer/target/target_engine.hpp linear.o ${c_objects} ${inference_objects} glimmer_weights)
-  add_custom_target(runner ALL DEPENDS glimmer_runner tp_probe)
+  add_custom_command(OUTPUT test_prefill_parity
+    COMMAND ${NVCC} ${flags} -O3 -L${bin}/../lib ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_prefill_parity.cu
+      linear.o pp_linear.o ${lt_link} -o test_prefill_parity
+    DEPENDS tests/test_prefill_parity.cu ${pp_headers} glimmer/kernels/linear.cuh linear.o pp_linear.o)
+  add_custom_target(runner ALL DEPENDS glimmer_runner tp_probe test_prefill_parity)
   add_dependencies(runner block_b block_c block_de)
 endif()

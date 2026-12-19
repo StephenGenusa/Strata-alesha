@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="assets/hero-sm86.png" alt="alesha-pro/Strata - Optimized Independent Fork for RTX 3090 and Consumer GPUs" width="100%">
+<img src="assets/hero-sm89.png" alt="Strata SM_89 - RTX 4090 Unified Fork for Qwen4-35B-A3B and Muse Glimmer 1.5 30B" width="100%">
 
 <br>
 
 [![Independent Fork](https://img.shields.io/badge/fork_of-Niko1221%2FStrata_(Independent)-ff4a1c?style=flat-square&labelColor=0b0c0f)](https://github.com/Niko1221/Strata)
 [![GSQ-RCO Pack](https://img.shields.io/badge/HF-Qwen4_GSQ--RCO_Pack-f4f5f7?style=flat-square&labelColor=0b0c0f)](https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF)
 [![Unsloth Pack](https://img.shields.io/badge/HF-Qwen4_Unsloth_Pack-f4f5f7?style=flat-square&labelColor=0b0c0f)](https://huggingface.co/alesha-pro/Qwen4-35B-A3B-Uncensored-GGUF)
-[![Looped Adapter](https://img.shields.io/badge/HF-Looped_Qwen3.8_125B-f4f5f7?style=flat-square&labelColor=0b0c0f)](https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next)
-![Unified Branch](https://img.shields.io/badge/branch-main_(unified_fork)-f4f5f7?style=flat-square&labelColor=0b0c0f)
+[![Muse Glimmer 1.5](https://img.shields.io/badge/HF-Muse_Glimmer_1.5_30B-f4f5f7?style=flat-square&labelColor=0b0c0f)](https://huggingface.co/alesha-pro/Muse-Glimmer-1.5-30B-Uncensored-Strata)
+![Unified Branch](https://img.shields.io/badge/branch-rtx4090--sm89_(unified)-f4f5f7?style=flat-square&labelColor=0b0c0f)
 ![CUDA](https://img.shields.io/badge/CUDA-12.8%2B_·_sm__86--120-f4f5f7?style=flat-square&labelColor=0b0c0f)
 
-<h3>Independent, performance-focused fork of <a href="https://github.com/Niko1221/Strata">Niko1221/Strata</a> with custom CUDA kernels, native GSQ-RCO support, 1,000+ tok/s batching, default-on control vectors, and recurrent-depth adapters.</h3>
+<h3>Independent, performance-focused fork of <a href="https://github.com/Niko1221/Strata">Niko1221/Strata</a> &amp; <a href="https://github.com/alesha-pro/Strata">alesha-pro/Strata</a> with RTX 4090 (<code>sm_89</code>) &amp; RTX 3090 (<code>sm_86</code>) CUDA kernels for Qwen4-35B-A3B and Muse Glimmer 1.5 30B.</h3>
 
 <p>
-  <strong>1,039 tok/s</strong> solo · <strong>256K <code>int8</code> KV</strong> on 1x RTX 3090 · <strong>5,057 tok/s</strong> prefill · <strong>1,072 tok/s</strong> 2x 3090 batching
+  <strong>1,424 tok/s</strong> solo edit · <strong>1,044 tok/s</strong> 1x 4090 batching · <strong>8,757 tok/s</strong> <code>pp8192</code> prefill · <strong>651 tok/s</strong> Muse Glimmer 1.5 fused <code>--cvec</code>
 </p>
 
 <p>
@@ -46,8 +46,8 @@ All active development lives on **`main`** (single unified repo for our optimiza
 
 | Model Family | Specific Quants / Variants Accelerated | Target Hardware | Key Result in This Fork | Turnkey Hugging Face Repo |
 |---|---|---|---|---|
-| **Qwen4-35B-A3B** *(primary focus, `main` / `rtx4090-sm89`)* | **`GSQ-RCO-IQ3_XXS`** (`14.03 GB`, PPL `8.369`) & **`UD-IQ4_XS`** (`19.00 GB`) | RTX 4090 (`sm_89`), 1x / 2x RTX 3090 (`sm_86`), RTX 3080/5090 | **316 tok/s** solo MTP / **6,216 tok/s** `pp2048` on 1x RTX 4090 (`UD-IQ4_XS`, 10,240/10,240 experts resident); **265-1,004 tok/s** solo on 3090 | **[Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF](https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF)** |
-| **Muse Glimmer 1.5 30B** *(`rtx4090-sm89` standalone engine)* | **Packed INT4 + DFlash-2** (`17.06 GB` VRAM) + optional `--cvec` GGUF (`1.36 MB`) | 1x RTX 4090 (`sm_89`), 1x / 2x / 4x RTX 3090 (`sm_86`) | **20.46-21.86 ms/round** (**176-530 tok/s** stock, **196-466 tok/s** fused `--cvec`, **3,164 tok/s** `pp5551`) on 1x RTX 4090 | **[Muse-Glimmer-1.5-30B-Uncensored-Strata](https://huggingface.co/alesha-pro/Muse-Glimmer-1.5-30B-Uncensored-Strata)** |
+| **Qwen4-35B-A3B** *(primary focus, `rtx4090-sm89` / `main`)* | **`UD-IQ4_XS`** (`19.00 GB`) & **`GSQ-RCO-IQ3_XXS`** (`14.03 GB`, PPL `8.369`) | RTX 4090 (`sm_89`), 1x / 2x RTX 3090 (`sm_86`), RTX 3080/5090 | **428 / 448 / 665 / 1,424 tok/s** solo DFlash-2, **8,757 tok/s** `pp8192`, **909 / 1,044 tok/s** 1x 4090 batching (`c=16/24`, 0% offload) | **[Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF](https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF)** |
+| **Muse Glimmer 1.5 30B** *(`rtx4090-sm89` standalone engine)* | **Packed INT4 + DFlash-2** (`17.06 GB` VRAM) + optional `--cvec` GGUF (`1.36 MB`) | 1x RTX 4090 (`sm_89`), 1x / 2x / 4x RTX 3090 (`sm_86`) | **637 tok/s** stock / **651 tok/s** fused `--cvec` (`21.12 ms/round`), **3,651 tok/s** `pp8506` (`398.9 TOPS` `64x128` SwiGLU) on 1x RTX 4090 | **[Muse-Glimmer-1.5-30B-Uncensored-Strata](https://huggingface.co/alesha-pro/Muse-Glimmer-1.5-30B-Uncensored-Strata)** |
 | **Qwen4-35B-A3B** *(`main`)* | **`GSQ-RCO-IQ3_S`** (`15.11 GB`, PPL `8.539`) | 1x RTX 3090 (24 GB) | **261-954 tok/s** solo with **full 256K `int8` KV** + DFlash 2 on 1 card | **[Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF](https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF)** |
 | **Qwen4-35B-A3B** *(`main`)* | **`UD-IQ4_XS`** (`19.00 GB`, PPL `8.552`) & **`UD-Q4_K_XL`** (`23.00 GB`) | 1x / 2x RTX 3090 | **285-1,039 tok/s** solo, **5,057 tok/s** cold prefill (`pp8192`), **581 / 1,072 tok/s** batch (1x / 2x 3090) | **[Qwen4-35B-A3B-Uncensored-GGUF](https://huggingface.co/alesha-pro/Qwen4-35B-A3B-Uncensored-GGUF)** |
 | **Qwen4-35B-A3B** *(`main`)* | **`UD-IQ3_S`** & low-VRAM setups | 8-12 GB `sm_86` (RTX 3060 / 3060 Ti / 3070, 2x 3060) | **40/40 layers** fused/int8 (`IQ4_XS` down fused), `--prefill-head-alias` with DFlash 2 (**+21.7%** cache slots), SM-gated defaults (`sm >= 68`), multi-GPU `--layer-split` DFlash 2 crash fixed | Works with Unsloth `UD-IQ3_S` / `UD-IQ4_XS` & GSQ-RCO |
@@ -187,21 +187,34 @@ python3 engine/src/glimmer15/glimmer_serve.py chat --model-dir "$MODEL" --gpus 1
   --cvec "$MODEL/Muse-Glimmer-1.5-30B-refusal-direction.gguf" --cvec-scale 1.0 --cvec-layers 1:51
 ```
 
-### Measured RTX 4090 (`sm_89`, CUDA 13.2) Results
+### Measured RTX 4090 (`sm_89`) vs RTX 3090 (`sm_86`) Results
 
-**Muse Glimmer 1.5 30B INT4 + DFlash-2 (1x RTX 4090, `17.06 GB` VRAM, exact token parity):**
+**Qwen4-35B-A3B `UD-IQ4_XS` (1x RTX 4090 `sm_89` CUDA 13.2 vs 1x RTX 3090 `sm_86`, 10,240/10,240 experts resident, 0% offload, FP32 GDN, DFlash-2 + SuffixDrafter v5):**
 
-| Prompt | Baseline `sm_89` | Optimized `sm_89` *(256-tile slab, 4K/8K buckets, `swiglu_a8` 208 CTAs, fused `--cvec`)* | Delta |
+| Workload | 1x RTX 3090 (`sm_86`, upstream README) | 1x RTX 4090 (`sm_89`, `rtx4090-sm89`) | Speedup |
 |---|---:|---:|---:|
-| `code` (p=58, 512 out) | `21.670 ms/rnd` (`166.07 tok/s`) | **`20.459 ms/rnd` (`175.89 tok/s`)** | **-5.6% ms/rnd** (`+5.9%` tok/s) |
-| `math` (p=77, 512 out) | `21.795 ms/rnd` (`498.84 tok/s`) | **`20.500 ms/rnd` (`530.35 tok/s`)** | **-5.9% ms/rnd** (`+6.3%` tok/s) |
-| `longctx` (p=5551, 205 out) | `22.525 ms/rnd` (`377.35 tok/s`, `pp 3,035`) | **`21.856 ms/rnd` (`388.92 tok/s`, `pp 3,164`)** | **-3.0% ms/rnd** (`pp +4.2%`) |
-| `code` + fused `--cvec` (layers 1:51) | `21.622 ms/rnd` (`190.59 tok/s`) | **`21.019 ms/rnd` (`196.06 tok/s`)** | **-2.8% ms/rnd** (0 spills, exact parity) |
+| Solo `prose` (DFlash-2) | `285 tok/s` | **`419-428 tok/s`** | **+47% to +50%** |
+| Solo `code` (DFlash-2) | `317 tok/s` | **`391-448 tok/s`** | **+23% to +41%** |
+| Solo `json` (DFlash-2) | `393 tok/s` | **`611 tok/s`** *(**`665 tok/s`** `+cvec`)* | **+55% to +69%** |
+| Solo `edit` (DFlash-2 + SuffixDrafter v5) | `1,039 tok/s` | **`1,424 tok/s`** *(2.2K-tok file edit)* | **+37.1%** |
+| Cold prefill `pp2048` (`--kv int8`) | `4,075 tok/s` | **`6,216 tok/s`** (`329 ms`) | **+52.5%** |
+| Cold prefill `pp8192` (`--kv int8`, 0 streamed) | `5,057 tok/s` | **`8,757 tok/s`** (`935 ms`) | **+73.2%** |
+| 1x GPU Batching `c=16` (`int8` KV, 8K ctx) | `518 tok/s` | **`760 tok/s`** overall / **`909 tok/s`** steady | **+46.7% / +75.5%** |
+| 1x GPU Batching `c=24` (`STRATA_BATCH_WIN_MAX=24`) | `581 tok/s` | **`875 tok/s`** overall / **`1,044 tok/s`** steady | **+50.5% / +79.8%** |
 
-**Qwen4-35B-A3B `UD-IQ4_XS` (1x RTX 4090, 10,240/10,240 experts resident, `--kv int8`, `--spec 4` MTP):**
-- **Dedicated 128-SM RTX 4090 MMVQ table (`cc=891`):** `-12%` to `-32%` on `T=4..8` dense projections in `mmvq_il_parity --bench` (bitwise identical to `native_mmvq`).
-- **Bit-exact `sm_89` defaults unlocked:** 1-warp `BV=8` GDN recurrence (`verify_kernels.cu`), `STRATA_SMALL_UNR=3`, and `STRATA_Q4_OPT` continuous-batching switches (`STRATA_BATCH_SIDE_MIXER=1`, `STRATA_BATCH_QSA_STREAM_OPT=1`, `STRATA_BATCH_SLOT_RUNS=1`). `STRATA_MOE_SH9` stays off by default on `sm_89` (measured slower on RTX 4090). Opt-in `STRATA_Q8_V70=1` and `STRATA_W2_3090` are also enabled for `sm_89`.
-- **Measured `UD-IQ4_XS` (`--ple-io ram`, `--spec 4`):** `code` `8.35 -> 8.19 ms/rnd` (**315.6 tok/s**, `8.18 ms/rnd` / **316.1 tok/s** with `STRATA_Q8_V70=1`, `7.98 ms/rnd` opt-in `STRATA_W2_3090=31`); `pp2048` **6,216 tok/s** (`329 ms`).
+**Bit-exact `sm_89` Qwen4 optimizations unlocked (all verified 0-diff via `mmvq_il_parity`, `vhead_q6k16_parity`, `dense_i8_tc_variant_parity`, `dense_i8_tc_wide_parity`, `batch_rows_parity`, and `nv_defaults_test`):**
+- **Dedicated 128-SM RTX 4090 MMVQ table (`cc=891`):** `-12%` to `-32%` on `T=4..8` dense projections (`native_mmvq.cu`, bitwise identical).
+- **Wide-window INT8 Tensor Core rings & prefetch (`dense_i8_tc.cu`):** unlocked `i8tc_ring_stages` (`T=9..16`), `i8tc_ringw_pick` (`T=17..64`), and `i8tc_pf_on`/`i8tc_w4_on` on `sm_89` (**+53%** on `T=64` edits; `864 + 1,272` parity comparisons, `0` differ).
+- **1-pass prefetched Q6_K LM head (`vhead_q6k16.cu`):** unlocked `il16_q6k_pf_kernel` on `sm_89` (`T=16` head `1.026 -> 0.653 ms`, `-36.4%`, `0` of `3.97M` differ).
+- **Prefetched & grouped batch attention/GDN/KV (`qsa_decode_attn.cu`, `verify.cpp`, `verify_kernels.cu`, `generate.cpp`, `nv_defaults.cpp`):** unlocked `STRATA_ATTN_PF`, `pre75_rows_default`, 16-slot grouped GDN/conv/KV appends, 1-warp `BV=8` GDN recurrence, `STRATA_SMALL_UNR=3`, `STRATA_BATCH_SIDE_MIXER=1`, `STRATA_BATCH_QSA_STREAM_OPT=1`, `STRATA_BATCH_SLOT_RUNS=1`, and `STRATA_PREFILL_KV_LEND` on `sm_89`. Opt-in `STRATA_Q8_V70=1` and `STRATA_W2_3090` are also enabled for `sm_89`.
+
+**Muse Glimmer 1.5 30B INT4 + DFlash-2 (1x RTX 4090 `sm_89`, `17.06 GB` VRAM, real chat-template tokenizer, bit-exact parity):**
+
+| Prompt (Real Tokenizer) | Stock `sm_89` | Fused `--cvec 1:51` `sm_89` | Notes |
+|---|---:|---:|---|
+| `P1_code` (in=212, out=1024) | `178.5 tok/s` (`21.15 ms/rnd`, `acc=3.78`) | **`189.6 tok/s`** (`21.16 ms/rnd`, `acc=4.02`) | Zero `--cvec` round-time overhead |
+| `P2_reason` (in=221, out=917/771) | **`637.3 tok/s`** (`21.14 ms/rnd`, `acc=13.49`) | **`651.1 tok/s`** (`21.12 ms/rnd`, `acc=13.77`) | Uncensored mode runs faster than stock |
+| `P3_longctx` (in=8506, out=252/247) | **`529.0 tok/s`** (`pp 3,651 tok/s`, `2.33 s`) | `515.4 tok/s` (`pp 3,647 tok/s`, `2.33 s`) | `64x128` + 100 KiB SMEM carveout (**398.9 TOPS** SwiGLU, **249.6 TOPS** Down, `+8.3%` E2E prefill, `0` bit diffs) |
 
 ---
 

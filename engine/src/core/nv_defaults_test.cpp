@@ -233,6 +233,10 @@ int main() {
     CHECK(strata::cc_of(7, 0, true) == 70);
     CHECK(strata::cc_of(8, 6, true) == 86);
     CHECK(strata::cc_of(12, 0, true) == 120);
+    // Qwen4 sm_86 / sm_89 grouped batch & prefill KV-lend gate (RTX 30xx Ampere + RTX 40xx Ada)
+    CHECK(q4_ampere_ada_cc(8, 6));
+    CHECK(q4_ampere_ada_cc(8, 9));
+    CHECK(!q4_ampere_ada_cc(7, 5) && !q4_ampere_ada_cc(8, 0) && !q4_ampere_ada_cc(9, 0) && !q4_ampere_ada_cc(12, 0));
     // sm_100 and the older cards get nothing from this file; the sm_86 / sm_60 tables are unchanged by the flag
     CHECK(nv_default_env(10, 0, false).empty());
     CHECK(nv_default_env(7, 5, false).empty());
