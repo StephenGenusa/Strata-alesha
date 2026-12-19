@@ -206,6 +206,24 @@ python3 engine/src/glimmer15/glimmer_serve.py chat --model-dir "$MODEL" --gpus 1
 - **1-pass prefetched Q6_K LM head (`vhead_q6k16.cu`):** unlocked `il16_q6k_pf_kernel` on `sm_89` (`T=16` head `1.026 -> 0.653 ms`, `-36.4%`, `0` of `3.97M` differ).
 - **Prefetched & grouped batch attention/GDN/KV (`qsa_decode_attn.cu`, `verify.cpp`, `verify_kernels.cu`, `generate.cpp`, `nv_defaults.cpp`):** unlocked `STRATA_ATTN_PF`, `pre75_rows_default`, 16-slot grouped GDN/conv/KV appends, 1-warp `BV=8` GDN recurrence, `STRATA_SMALL_UNR=3`, `STRATA_BATCH_SIDE_MIXER=1`, `STRATA_BATCH_QSA_STREAM_OPT=1`, `STRATA_BATCH_SLOT_RUNS=1`, and `STRATA_PREFILL_KV_LEND` on `sm_89`. Opt-in `STRATA_Q8_V70=1` and `STRATA_W2_3090` are also enabled for `sm_89`.
 
+#### Recommended Linux Host Tuning (`RLIMIT_MEMLOCK`)
+
+Qwen4-35B-A3B's shared `IQ4_NL` PLE (Per-Layer Embedding) table occupies **`10.7 GiB`** of host RAM (`--ple-io ram`), which exceeds the default Linux `RLIMIT_MEMLOCK` cap (`1/8` of system RAM — e.g., `7.8 GiB` on a 64 GB workstation). Raising the user's `memlock` cap to **`16 GiB`** (`16777216` KiB) allows Strata to pin the full PLE table in RAM with headroom for CUDA pinned buffers while keeping the rest of host RAM reclaimable. This prevents Linux from evicting or swapping PLE pages under memory pressure, eliminating decode micro-stutters and recovering up to **~6% decode throughput** (`#4671`). *(All RTX 4090 numbers above were measured prior to enabling the lock.)*
+
+```bash
+# 1. PAM limit (scoped to your user; 16 GiB = 16777216 KiB)
+printf '%s soft memlock 16777216\n%s hard memlock 16777216\n' "$USER" "$USER" | \
+  sudo tee /etc/security/limits.d/99-strata-memlock.conf
+
+# 2. systemd --user limit (needed for GUI desktop terminals on Ubuntu/systemd)
+sudo mkdir -p /etc/systemd/user.conf.d
+printf '[Manager]\nDefaultLimitMEMLOCK=16G\n' | \
+  sudo tee /etc/systemd/user.conf.d/99-strata-memlock.conf
+
+# Reboot (or log out and back in), then confirm:
+ulimit -l   # 16777216
+```
+
 **Muse Glimmer 1.5 30B INT4 + DFlash-2 (1x RTX 4090 `sm_89`, `17.06 GB` VRAM, real chat-template tokenizer, bit-exact parity):**
 
 | Prompt (Real Tokenizer) | Stock `sm_89` | Fused `--cvec 1:51` `sm_89` | Notes |
