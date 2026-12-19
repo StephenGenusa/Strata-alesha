@@ -220,7 +220,7 @@ struct Rank: t::Linear {
     d::Cache *cache=nullptr;
     d::RoundOutput *out=nullptr,*host=nullptr;
     B *concat;
-    float *sum,*tmp,*logits,*ffn_peaks=nullptr;
+    float *sum,*tmp,*logits,*ffn_peaks=nullptr,*scale_dev=nullptr;
     l::A8 ffn_a8{};
     d::Candidate *hits;
     int *prompt,*halves;
@@ -284,6 +284,8 @@ struct Rank: t::Linear {
         if(dp==2)draft_group=n==2?full:mesh.pairs[id/2][id%2];
         if(!control.directions.empty()){
             cfg.directions=mem.alloc<float>(control.directions.size(),control.directions.data());
+            scale_dev=mem.alloc<float>(1,&control.scale);
+            cfg.scale_dev=scale_dev;
             cfg.first=control.first;
             cfg.last=control.last;
             cfg.scale=control.scale;
@@ -673,6 +675,7 @@ struct Case {
     vector<int> ids;
     int width=0,pp_tile=0;
     string pp_method;
+    std::optional<float> cvec_scale;
     void load(){
         require(tokens>=2&&tokens<=16384,"invalid output limit");
         require(topology=="1"||topology=="2"||topology=="4"||topology=="hybrid","invalid topology");
@@ -796,7 +799,13 @@ struct Session {
         if(directed)input.resize(input.size()+16,200018);
         cerr<<"case "<<test.topology<<" "<<test.mode<<" "<<test.precision<<" "<<test.wire<<" "<<test.path<<" p="<<p<<"\n";
         double origin=now();
-        each([&](Rank& r){r.reset(input,test.tokens,test.precision,test.wire);});
+        each([&](Rank& r){
+            r.reset(input,test.tokens,test.precision,test.wire);
+            if(r.scale_dev){
+                float sc=test.cvec_scale.value_or(control.scale);
+                CU(cudaMemcpyAsync(r.scale_dev,&sc,sizeof(float),cudaMemcpyHostToDevice,r.stream));
+            }
+        });
         // Compile only the partitions reachable in the current interval.
         // Shrinking the grid does not change split boundaries or cache indices.
         int limit=ranks[0]->cfg.bucket;
@@ -982,8 +991,8 @@ int main(int argc,char** argv){
             while(std::getline(std::cin,line)){
                 Case request{std::to_string(devices),"graph",devices==1?"a8":"mix",
                              devices==1?"fp32":"bf16","stdio",0};
-                if(!parse_request(line,capacity,V,request.ids,request.tokens)){
-                    cout<<"{\"error\":\"invalid ids, max_tokens or capacity\"}"<<std::endl;
+                if(!parse_request(line,capacity,V,request.ids,request.tokens,&request.cvec_scale)){
+                    cout<<"{\"error\":\"invalid ids, max_tokens, cvec_scale or capacity\"}"<<std::endl;
                     continue;
                 }
                 session.run(request);

@@ -182,9 +182,10 @@ cmake --build build-glimmer -j
 # Download directly into the Hugging Face cache (loader supports HF cache symlinks with full SHA-256 checks)
 MODEL=$(hf download alesha-pro/Muse-Glimmer-1.5-30B-Uncensored-Strata)
 
-# Resident chat / API with fused CUDA-Graph --cvec projection (0 ms/round overhead)
-python3 engine/src/glimmer15/glimmer_serve.py chat --model-dir "$MODEL" --gpus 1 \
-  --cvec "$MODEL/Muse-Glimmer-1.5-30B-refusal-direction.gguf" --cvec-scale 1.0 --cvec-layers 1:51
+# Resident chat / API with live on/off fused CUDA-Graph --cvec toggle (0 ms/round overhead)
+# Inside chat: `/uncensored on`, `/uncensored off`, `/uncensored 0.5`, `/clear`
+# In HTTP API (`serve`): pass `"experimental_speed_projection": false` per request to revert to stock
+python3 engine/src/glimmer15/glimmer_serve.py chat --model-dir "$MODEL" --runner build-glimmer/glimmer_runner --gpus 1 --uncensored
 ```
 
 ### Measured RTX 4090 (`sm_89`) vs RTX 3090 (`sm_86`) Results

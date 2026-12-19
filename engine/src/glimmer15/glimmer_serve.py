@@ -66,16 +66,85 @@ class ChatFormat:
         return out
 
 
+DEFAULT_CVEC = "Muse-Glimmer-1.5-30B-refusal-direction.gguf"
+
+
+def resolve_cvec_scale(request, default_scale, has_cvec):
+    """Resolve per-request control-vector scale (matches Qwen4's experimental_speed_projection)."""
+    has_esp = "experimental_speed_projection" in request
+    has_scale = "cvec_scale" in request
+    if has_esp and has_scale:
+        fail("specify either experimental_speed_projection or cvec_scale, not both")
+    if has_esp:
+        flag = request["experimental_speed_projection"]
+        if not isinstance(flag, bool):
+            fail("experimental_speed_projection must be a boolean")
+        if not has_cvec:
+            if flag:
+                fail("control vector not loaded (start with --uncensored or --cvec)")
+            return None
+        return float(default_scale) if flag else 0.0
+    if has_scale:
+        val = request["cvec_scale"]
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            fail("cvec_scale must be a finite number")
+        val = float(val)
+        if not (val == val and abs(val) != float("inf")):
+            fail("cvec_scale must be a finite number")
+        if not has_cvec:
+            if val != 0.0:
+                fail("control vector not loaded (start with --uncensored or --cvec)")
+            return None
+        return val
+    return float(default_scale) if has_cvec else None
+
+
+def parse_chat_command(text, default_on_scale=1.0):
+    """Parse interactive chat slash commands (/uncensored on|off|<scale>, /clear)."""
+    s = text.strip()
+    if not s.startswith("/"):
+        return None
+    parts = s.split()
+    cmd = parts[0].lower()
+    if cmd == "/clear":
+        return ("clear", None)
+    if cmd in ("/uncensored", "/cvec"):
+        if len(parts) == 1:
+            return ("status", None)
+        arg = parts[1].lower()
+        if arg in ("on", "true", "1"):
+            return ("cvec", float(default_on_scale))
+        if arg in ("off", "false", "0"):
+            return ("cvec", 0.0)
+        try:
+            val = float(arg)
+        except ValueError:
+            fail(f"expected on, off, or a number after {cmd}")
+        if not (val == val and abs(val) != float("inf")):
+            fail("cvec scale must be finite")
+        return ("cvec", val)
+    return None
+
+
 class Runner:
     def __init__(self, args):
         self.args = args
         self.format = ChatFormat(args.model_dir)
+        cvec_path = args.cvec
+        if cvec_path is None and getattr(args, "uncensored", False):
+            candidate = args.model_dir / DEFAULT_CVEC
+            if not candidate.exists():
+                raise RuntimeError(f"--uncensored requested but {candidate} was not found")
+            cvec_path = candidate
+        self.has_cvec = cvec_path is not None
+        self.default_scale = 1.0 if args.cvec_scale is None else float(args.cvec_scale)
+        self.on_scale = self.default_scale if self.default_scale != 0.0 else 1.0
         cmd = [str(args.runner.resolve()), str(args.model_dir), "--serve-stdio",
                "--gpus", str(args.gpus), "--capacity", str(args.capacity)]
-        for flag in ("cvec", "cvec_scale", "cvec_layers"):
-            value = getattr(args, flag)
-            if value is not None:
-                cmd.extend(["--" + flag.replace("_", "-"), str(value)])
+        if cvec_path is not None:
+            cmd.extend(["--cvec", str(cvec_path), "--cvec-scale", str(self.default_scale)])
+            if args.cvec_layers is not None:
+                cmd.extend(["--cvec-layers", str(args.cvec_layers)])
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      text=True, bufsize=1)
         try:
@@ -112,10 +181,14 @@ class Runner:
         limit = request.get("max_completion_tokens", request.get("max_tokens", self.args.max_tokens))
         if type(limit) is not int or not 1 <= limit <= 16384:
             fail("max_tokens must be an integer in [1,16384]")
+        cvec_scale = resolve_cvec_scale(request, self.default_scale, self.has_cvec)
         ids = self.format.encode(request.get("messages"), request.get("reasoning_effort", self.args.reasoning_effort))
         if len(ids) + limit + 16 > self.args.capacity:
             fail("prompt and output exceed capacity minus 16 reserved tokens")
-        self.proc.stdin.write(json.dumps(dict(ids=ids, max_tokens=limit)) + "\n")
+        payload = dict(ids=ids, max_tokens=limit)
+        if cvec_scale is not None:
+            payload["cvec_scale"] = cvec_scale
+        self.proc.stdin.write(json.dumps(payload) + "\n")
         row = self.read()
         if "error" in row:
             fail(row["error"])
@@ -172,14 +245,47 @@ class Handler(BaseHTTPRequestHandler):
 
 def chat(runner, prompt):
     history = []
+    live_scale = runner.default_scale if runner.has_cvec else None
+    if prompt is None and runner.has_cvec:
+        state = f"ON (scale={live_scale:g})" if live_scale != 0.0 else "OFF (stock)"
+        print(f"Uncensored mode: {state}. Use /uncensored on|off|<scale> or /clear.", file=sys.stderr)
     while True:
         try:
             text = prompt if prompt is not None else input("> ")
         except EOFError:
             return
+        if prompt is None:
+            try:
+                cmd = parse_chat_command(text, runner.on_scale)
+            except ValueError as exc:
+                print(exc, file=sys.stderr)
+                continue
+            if cmd is not None:
+                action, val = cmd
+                if action == "clear":
+                    history.clear()
+                    print("Cleared conversation history.", file=sys.stderr)
+                elif action == "status":
+                    if not runner.has_cvec:
+                        print("Uncensored mode: unavailable (restart with --uncensored or --cvec).", file=sys.stderr)
+                    elif live_scale == 0.0:
+                        print("Uncensored mode: OFF (stock).", file=sys.stderr)
+                    else:
+                        print(f"Uncensored mode: ON (scale={live_scale:g}).", file=sys.stderr)
+                elif action == "cvec":
+                    if not runner.has_cvec:
+                        print("Control vector not loaded; restart with --uncensored or --cvec.", file=sys.stderr)
+                    else:
+                        live_scale = val
+                        state = f"ON (scale={live_scale:g})" if live_scale != 0.0 else "OFF (stock)"
+                        print(f"Uncensored mode: {state} (live, no reload).", file=sys.stderr)
+                continue
         history.append({"role": "user", "content": text})
+        req = {"messages": history}
+        if runner.has_cvec and live_scale is not None:
+            req["cvec_scale"] = live_scale
         try:
-            response = runner.complete({"messages": history})
+            response = runner.complete(req)
         except ValueError as exc:
             history.pop()
             if prompt is not None:
@@ -206,6 +312,8 @@ def main():
     parser.add_argument("--capacity", type=int, default=12288)
     parser.add_argument("--max-tokens", type=int, default=2048)
     parser.add_argument("--reasoning-effort", choices=EFFORTS, default="low")
+    parser.add_argument("--uncensored", action="store_true",
+                        help=f"Auto-load {DEFAULT_CVEC} from --model-dir with live /uncensored on|off toggle")
     parser.add_argument("--cvec", type=Path)
     parser.add_argument("--cvec-scale", type=float)
     parser.add_argument("--cvec-layers")
