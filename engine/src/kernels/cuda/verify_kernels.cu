@@ -8,6 +8,7 @@
 #include "strata/kernels/gdn_pairing.hpp"
 #include "strata/core/bw_dense_defaults.hpp"
 #include "strata/core/geometry.hpp"
+#include "strata/core/nv_defaults.hpp"
 #include "strata/core/q4_opt.hpp"
 #include "strata/core/per_device_flag.hpp"
 #include "strata/core/emulate.hpp"
@@ -254,7 +255,7 @@ static bool gdn_ab_wide_on() {   // CUDA sm_86, q4_lite, STRATA_GDN_AB_WIDE != 0
             (void) cudaGetLastError();
             return false;
         }
-        return ma == 8 && mi == 6;
+        return strata::core::q4_ampere_ada_cc(ma, mi);
     });
 }
 #endif
@@ -1577,7 +1578,7 @@ static bool gdn_split_win_on() {
             (void) cudaGetLastError();
             return false;
         }
-        return ma == 8 && mi == 6;
+        return strata::core::q4_ampere_ada_cc(ma, mi);
     });
 }
 #endif
@@ -2970,7 +2971,7 @@ static bool dev_is_sm86() {
         const bool good = cudaDeviceGetAttribute(&ma, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess &&
                           cudaDeviceGetAttribute(&mi, cudaDevAttrComputeCapabilityMinor, dev) == cudaSuccess;
         if (!good) (void) cudaGetLastError();
-        ok[dev] = good && ma == 8 && mi == 6 ? 1 : -1;
+        ok[dev] = good && strata::core::q4_ampere_ada_cc(ma, mi) ? 1 : -1;
     }
     return ok[dev] > 0;
 }
