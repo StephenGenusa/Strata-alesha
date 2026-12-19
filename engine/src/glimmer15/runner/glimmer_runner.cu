@@ -220,7 +220,8 @@ struct Rank: t::Linear {
     d::Cache *cache=nullptr;
     d::RoundOutput *out=nullptr,*host=nullptr;
     B *concat;
-    float *sum,*tmp,*logits;
+    float *sum,*tmp,*logits,*ffn_peaks=nullptr;
+    l::A8 ffn_a8{};
     d::Candidate *hits;
     int *prompt,*halves;
     size_t size;
@@ -288,6 +289,16 @@ struct Rank: t::Linear {
             cfg.scale=control.scale;
         }
         cfg.fused=env("GLIMMER_FUSED",1);
+        int swiglu_a8_default=[]{
+            int dev=0,maj=0,mnr=0,sms=0;
+            if(cudaGetDevice(&dev)==cudaSuccess){
+                cudaDeviceGetAttribute(&maj,cudaDevAttrComputeCapabilityMajor,dev);
+                cudaDeviceGetAttribute(&mnr,cudaDevAttrComputeCapabilityMinor,dev);
+                cudaDeviceGetAttribute(&sms,cudaDevAttrMultiProcessorCount,dev);
+            }
+            return (maj==8&&mnr==9&&sms>=120)?1:0;
+        }();
+        cfg.swiglu_a8=(n==1&&cfg.fused&&env("GLIMMER_SWIGLU_A8",swiglu_a8_default));
         require(!sim||(n==1&&(sim==2||sim==4)&&(sim_attn==2||sim_attn==sim)),"invalid simulated topology");
         if(sim)partial_rows=mem.alloc<float>(sim*16*H);
         int ar=id%na,q=4096/na,kv=na==1?256:128,ff=I/n;
@@ -329,6 +340,10 @@ struct Rank: t::Linear {
         w.state=mem.alloc<t::State>(1);w.res=b(H);w.branch=b(H);w.x=b(std::max(ff,H));
         w.q=b(q);w.k=b(kv);w.v=b(kv);w.gate=b(q);w.g=b(ff);w.up=b(ff);w.taps=b(5*H);
         w.z={mem.alloc<signed char>(batch*I),mem.alloc<half>(batch),mem.alloc<int>(batch*80),mem.alloc<float>(batch),0};
+        if(n==1){
+            ffn_a8={mem.alloc<signed char>(16*I),mem.alloc<half>(16),mem.alloc<int>(16*78)};
+            ffn_peaks=mem.alloc<float>(16*208);
+        }
         w.partial=mem.alloc<t::Partial>(size_t(batch)*cfg.heads*((std::max(capacity,t::ring+cfg.chunk)+cfg.chunk-1)/cfg.chunk));
         concat=b(std::max({ff*2,q*2+kv*2,5*H}));
         sum=mem.alloc<float>(batch*H);tmp=mem.alloc<float>(batch*H);
@@ -470,6 +485,7 @@ struct Rank: t::Linear {
             fold_shards<<<m*H/256,256,0,st>>>(partial_rows,z.branch,m*H,ranks,wire==c::Wire::BF16);
         }else if(row){
             j.w[0]=op==t::Op::o?a.o:a.down;
+            if(op==t::Op::down&&cfg.swiglu_a8&&m==16&&mode==int8)j.a=ffn_a8;
             if(m<3&&mode==mixed){
                 // Match the M16 BF16 MMA reduction order for the serial oracle.
                 CU(cudaMemsetAsync(z.x+m*width,0,(16-m)*width*sizeof(B),st));
@@ -500,6 +516,10 @@ struct Rank: t::Linear {
                 j.rounded=concat;run(j,st);
                 unpack<<<dim3((a.q.l.n+a.k.l.n)/128,m),256,0,st>>>(concat,z.q,z.k,z.v,z.gate,a.q.l.n,a.k.l.n);
             }
+        }else if(cfg.swiglu_a8&&m==16&&mode==int8){
+            j.count=2;j.w[0]=a.g;j.w[1]=a.u;
+            j.swiglu=true;j.single_silu=env("GLIMMER_SINGLE_SILU",1);
+            CU(l::swiglu_a8(j,ffn_a8,ffn_peaks,st));
         }else if(cfg.fused&&m>=3){
             j.count=2;j.w[0]=a.g;j.w[1]=a.u;j.rounded=z.g;
             j.swiglu=true;j.single_silu=env("GLIMMER_SINGLE_SILU",1);
@@ -782,7 +802,7 @@ struct Session {
         int limit=ranks[0]->cfg.bucket;
         auto bucket=[&](int need){
             if(!graph||directed||!env("GLIMMER_BUCKETS",1))return limit;
-            return std::min(limit,need<=512?512:need<=1024?1024:need<=2048?2048:limit);
+            return std::min(limit,need<=512?512:need<=1024?1024:need<=2048?2048:need<=4096?4096:need<=8192?8192:limit);
         };
         int live=bucket(p+16);
         auto capture_decode=[&](Rank& r){

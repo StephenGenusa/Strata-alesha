@@ -1643,7 +1643,7 @@ void gdn_step_norm_multi(float* state, const float* h, int conv_channels, const 
                     cudaDeviceGetAttribute(&mnr, cudaDevAttrComputeCapabilityMinor, dev) == cudaSuccess &&
                     cudaDeviceGetAttribute(&sm, cudaDevAttrMultiProcessorCount, dev) == cudaSuccess &&
                     ((strata::sm120_series() && fa.binaryVersion >= 90 && strata::is_sm120(maj, mnr)) ||
-                     (maj == 8 && mnr == 6 && sm >= 68))) {
+                     (maj == 8 && (mnr == 6 || mnr == 9) && sm >= 68))) {
                     return 2;
                 }
                 (void) cudaGetLastError();

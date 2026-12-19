@@ -25,7 +25,7 @@ static string hexstr(const unsigned char* bytes,int len){
 }
 static shared_ptr<const uint8_t> checked_map(const filesystem::path& dir,Pin f){
     auto path=dir/f.name;
-    int fd=open(path.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
+    int fd=open(path.c_str(),O_RDONLY|O_CLOEXEC);
     check(fd>=0,"open "+path.string());
     struct stat st{};
     if(fstat(fd,&st)||!S_ISREG(st.st_mode)||size_t(st.st_size)!=f.bytes){
