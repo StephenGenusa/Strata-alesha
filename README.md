@@ -191,6 +191,8 @@ MODEL=$(hf download alesha-pro/Muse-Glimmer-1.5-30B-Uncensored-Strata)
 python3 engine/src/glimmer15/glimmer_serve.py chat --model-dir "$MODEL" --runner build-glimmer/glimmer_runner --gpus 1 --uncensored
 ```
 
+The HTTP server (`glimmer_serve.py serve`) also supports SSE streaming (`stream: true`), `reasoning_content`, OpenAI function `tools`/`tool_choice`, prompt KV reuse (`prefix_cache`, automatically invalidated when `cvec_scale` or image embeddings change), sampling (`temperature`, `top_k`, `min_p`, `top_p`, `seed`, `stop`), and inline still-image prefill (`--vision-device auto|gpu|cpu`, optional `torch`/`torchvision>=0.27`/`pillow`/`safetensors`). See [engine/src/glimmer15/runner/README.md](engine/src/glimmer15/runner/README.md) for protocol, memory, and end-to-end test details.
+
 ### Measured RTX 4090 (`sm_89`) vs RTX 3090 (`sm_86`) Results
 
 **Qwen4-35B-A3B `UD-IQ4_XS` (1x RTX 4090 `sm_89` CUDA 13.2 vs 1x RTX 3090 `sm_86`, 10,240/10,240 experts resident, 0% offload, FP32 GDN, DFlash-2 + SuffixDrafter v5):**
