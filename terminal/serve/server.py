@@ -3368,6 +3368,11 @@ class Vision:
         # the NVIDIA reader (strata-vision) is the CPU reader too, without --gpu: a GPU reader that does not start, resident or on demand, reads on the
         # processor instead of ending the launch (owner, 2026-11-10); the person's image limit stays
         cpu = vision_reader.cpu_fallback(cfg, same_program=True)
+        if cpu is not None and cfg.get("max_tokens") is None:
+            # the person's image limit stays: a config that names no limit takes the default of the kind of reader it
+            # asked for, and a GPU reader's is 1024 - not the CPU reader's 300, which would quietly cut a picture to a
+            # third of the tokens the config was written for (measured: 316 prompt tokens for a 1280x714 frame)
+            cpu["max_tokens"] = self.token_limit(cfg)
         self.fallback = (self.reader_args(cpu), log, env) if cpu else None
         self.gpu_spawn, self.cpu_spawn = self.spawn, self.fallback   # an on-demand reader tries the GPU one again at every start
         self.on_cpu = False                             # the CPU reader is what runs (the GPU one did not start, or there was no room)
@@ -3852,7 +3857,10 @@ class Vision:
                 pass
         for pipe in (proc.stdin, proc.stdout):
             if pipe is not None:
-                pipe.close()
+                try:
+                    pipe.close()        # a QUIT that failed to flush is retried here; the reader is gone (SIGTERM to the cgroup)
+                except OSError:
+                    pass
         self.stopped = True
 
     def shutdown(self):

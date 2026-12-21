@@ -104,8 +104,11 @@ hf download alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF \
   qwen4-35b-a3b-cvec-nht.gguf \
   dflash2-q4_0-sel4.pack \
   expert-profile-40x256.bin \
-  --include "configs/*" \
   --local-dir qwen4-gsq
+
+# the run configs ship in the same pack, but hf ignores --include once files are named explicitly
+hf download alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF \
+ --include "configs/*" --local-dir qwen4-gsq
 ```
 
 ### 3. Split trunk & build pack *(one-time, ~2 min)*
@@ -244,6 +247,23 @@ ulimit -l   # 16777216
 | **`main`** | **Active (Unified)** | Single main branch for all new optimizations (Qwen4-35B-A3B `sm_86`, GSQ-RCO kernels, DFlash 2, batching, Windows MSVC, community fixes). Periodically merged with `Niko1221/Strata:main`. |
 | **`feat/looped-qwen4exp`** | **Maintained (Release)** | Release branch for [Looped-Qwen3.8-Flash-Next](https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next) (125B-A6B recurrent-depth `--loop-adapter`, cyclic `--layer-split`, vLLM plugin). |
 | `qwen4-opt` | Frozen (Legacy) | Legacy `v0.2.25` Qwen4 baseline kept intact for old benchmarks and references. |
+
+---
+
+## Reading `docs/` in this fork
+
+`docs/` follows the upstream product (Niko1221/Strata), so its pages sometimes describe things this fork
+does differently. The map:
+
+- **Model names.** `docs/` uses the upstream catalog names (`Qwen3.8-Flash-Next`, `Qwen3.6-35B-A3B`).
+  This fork's main line is the **Qwen4-35B-A3B** quants in the tables above.
+- **Versions.** `docs/` states the upstream release numbers (app/Terminal 0.2.28, engine 0.1.74); a build
+  of this fork reports its own engine version (0.1.75.2 at the time of writing).
+- **Entry points.** The installer and `strata launch` flows in `docs/AI_SETUP.md` and
+  `docs/TERMINAL_LAUNCH.md` describe the upstream released app. This fork's path is the Quick Start
+  above: build `build/strata`, then run `terminal/serve/server.py --engine strata --config <config> --port <port>`.
+- Engine mechanics and measurement discipline (`docs/DETAILS.md`, `docs/BENCHMARK_PROTOCOL.md`, the
+  paper) carry over; treat the per-hardware numbers there as upstream measurements, not this fork's.
 
 ---
 
